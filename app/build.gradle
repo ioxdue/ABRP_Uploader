@@ -21,10 +21,13 @@ android {
                 keyAlias      props.getProperty("keyAlias")
                 keyPassword   props.getProperty("keyPassword")
             } else {
-                storeFile     file("C:/Users/ioxdu/workspace/DiAuto-MG4/tools/platform.p12")
-                storePassword "android"
-                keyAlias      "platform"
-                keyPassword   "android"
+                def siblingKeystore = rootProject.file("../DiAuto-MG4/tools/platform.p12")
+                if (siblingKeystore.exists()) {
+                    storeFile     siblingKeystore
+                    storePassword "android"
+                    keyAlias      "platform"
+                    keyPassword   "android"
+                }
             }
         }
     }
@@ -34,18 +37,22 @@ android {
         minSdk 27
         targetSdk 36
         versionCode 1
-        versionName "1.0"
+        versionName "1.0.0"
 
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
     }
 
     buildTypes {
         debug {
-            signingConfig signingConfigs.platform
+            if (signingConfigs.platform.storeFile != null && signingConfigs.platform.storeFile.exists()) {
+                signingConfig signingConfigs.platform
+            }
         }
         release {
             minifyEnabled false
-            signingConfig signingConfigs.platform
+            if (signingConfigs.platform.storeFile != null && signingConfigs.platform.storeFile.exists()) {
+                signingConfig signingConfigs.platform
+            }
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
     }
@@ -56,10 +63,16 @@ android {
 }
 
 tasks.register('listKeystoreAliases') {
+    def platformSigning = android.signingConfigs.platform
     doLast {
+        def ksFile = platformSigning.storeFile
+        def ksPass = platformSigning.storePassword ?: "android"
+        if (ksFile == null || !ksFile.exists()) {
+            throw new GradleException("No keystore configured. Provide key.properties or place platform.p12 in ../DiAuto-MG4/tools/")
+        }
         def ks = java.security.KeyStore.getInstance("PKCS12")
-        new File("C:/Users/ioxdu/workspace/DiAuto-MG4/tools/platform.p12").withInputStream { stream ->
-            ks.load(stream, "android".toCharArray())
+        ksFile.withInputStream { stream ->
+            ks.load(stream, ksPass.toCharArray())
         }
         ks.aliases().each { println "ALIAS: ${it}" }
     }
